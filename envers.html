@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Envers</title>
+<style>
+:root {
+  --papier: #e6ebe3; --papier-2: #d8dfd4; --regle: #b4c0b0; --encre: #14261f; --encre-2: #4c6056;
+  --nuit: #10231d; --nuit-2: #1a332b; --nuit-3: #35544a; --craie: #e9efe6; --craie-2: #a3b8ad;
+  --rouge: #c8331a; --corail: #ff8a6b; --vert: #4fa386;
+  --titre: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html { color-scheme: light; }
+body { font-family: var(--titre); font-size: 16px; line-height: 1.45; color: var(--encre); background: var(--papier); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 2px solid var(--rouge); outline-offset: 2px; }
+.envers :focus-visible { outline-color: var(--corail); }
+[hidden] { display: none !important; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+.face { padding: 28px clamp(18px, 3vw, 48px) 48px; min-width: 0; }
+.envers { background: var(--nuit); color: var(--craie); }
+
+.entete { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; min-height: 44px; }
+h1, .miroir { font-size: 34px; font-weight: 700; font-stretch: 75%; line-height: 1; }
+.miroir { transform: scaleX(-1); margin-left: auto; color: var(--craie-2); }
+.outils { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.outils select, .outils button { background: none; border: 1px solid var(--regle); border-radius: 3px; padding: 5px 10px; font-size: 14px; }
+.outils button:hover:enabled, .outils select:hover { border-color: var(--encre); }
+
+/* Éditeur : textarea transparent posé sur le texte coloré */
+.editeur { position: relative; height: clamp(230px, 42vh, 420px); background: #f3f6f0; border: 1px solid var(--regle); }
+.editeur:focus-within { border-color: var(--encre); }
+.editeur pre, .editeur textarea {
+  position: absolute; inset: 0; margin: 0; padding: 14px 16px; border: 0; background: none;
+  font: 14px/23px var(--mono); font-variant-ligatures: none; white-space: pre; tab-size: 2; overflow: auto;
+}
+.editeur pre { overflow: hidden; pointer-events: none; }
+.editeur textarea { width: 100%; height: 100%; resize: none; color: transparent; caret-color: var(--rouge); outline: 0; }
+.editeur ::selection { background: #b9d3c6; }
+.c-com { color: #5d7167; } .c-nb { color: #1c6b52; } .c-mot { color: var(--rouge); }
+.c-ko { text-decoration: underline wavy var(--rouge); text-underline-offset: 4px; }
+.erreurs { list-style: none; padding: 0; color: var(--rouge); font-size: 14px; margin-top: 8px; }
+
+h2 { font-size: 18px; font-weight: 600; margin: 30px 0 4px; }
+.aide { font-size: 14px; color: var(--encre-2); margin-bottom: 8px; max-width: 58ch; }
+.envers .aide { color: var(--craie-2); }
+
+.ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto 34px; align-items: center; gap: 12px; border-top: 1px solid var(--regle); min-height: 42px; }
+.ligne:last-child { border-bottom: 1px solid var(--regle); }
+.ligne .nom { overflow-wrap: anywhere; }
+.ligne .marge { color: var(--encre-2); font-size: 14px; margin-left: 8px; }
+.tire {
+  font: 600 17px/1 var(--mono); padding: 8px 10px; border-radius: 3px; cursor: ew-resize; touch-action: none;
+  user-select: none; text-align: right; border-bottom: 2px dotted var(--regle);
+}
+.tire:hover, .tire.actif { background: var(--papier-2); border-bottom-color: var(--encre); }
+.tire.sortie { color: var(--rouge); }
+.tire.fige { cursor: default; border-bottom-color: transparent; }
+.verrou { border: 0; background: none; width: 34px; height: 34px; border-radius: 3px; display: grid; place-items: center; color: var(--encre-2); }
+.verrou:hover { background: var(--papier-2); }
+.verrou[aria-pressed=true] { color: var(--encre); }
+.verrou svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.verrou[aria-pressed=true] rect { fill: currentColor; }
+
+/* La question */
+.but { font-size: clamp(25px, 2.7vw, 38px); font-weight: 300; line-height: 1.35; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 6px; }
+.but select, .but input { background: none; border: 0; border-bottom: 2px solid var(--corail); color: var(--corail); font-weight: 600; padding: 0 2px; border-radius: 0; max-width: 100%; }
+.but select option { background: var(--nuit); color: var(--craie); font-size: 16px; }
+.but input { width: 7.5ch; min-width: 0; }
+.but .retirer { background: none; border: 0; font-size: 15px; color: var(--craie-2); text-decoration: underline; }
+.lien { background: none; border: 0; padding: 4px 0; color: var(--craie-2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.lien:hover { color: var(--craie); }
+
+.verdict { margin: 20px 0 6px; font-size: 17px; max-width: 56ch; }
+.verdict.ko { color: var(--corail); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: right; font-weight: 400; font-size: 14px; color: var(--craie-2); padding: 6px 0; }
+td { border-top: 1px solid var(--nuit-3); padding: 8px 0; text-align: right; font-family: var(--mono); font-size: 15px; }
+th:first-child, td:first-child { text-align: left; font-family: var(--titre); font-size: 16px; overflow-wrap: anywhere; }
+th:first-child { font-size: 14px; }
+td + td, th + th { padding-left: 14px; }
+td.avant { color: var(--craie-2); } td.apres { font-weight: 700; }
+td small { display: block; font-size: 13px; color: var(--craie-2); }
+td button { background: none; border: 1px solid var(--nuit-3); border-radius: 3px; padding: 3px 9px; font: 14px var(--titre); }
+td button:hover { border-color: var(--craie); }
+.appliquer { margin-top: 16px; background: var(--corail); color: var(--nuit); border: 0; border-radius: 3px; padding: 10px 18px; font-weight: 700; }
+.appliquer:hover { background: #ffa389; }
+
+.histo { position: relative; margin-top: 10px; }
+.histo svg { display: block; width: 100%; height: 130px; overflow: visible; }
+.histo rect { fill: var(--vert); } .histo rect.vu { fill: var(--craie); }
+.histo line.cible { stroke: var(--corail); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.histo .axe { display: flex; justify-content: space-between; border-top: 1px solid var(--nuit-3); padding-top: 5px; font: 13px var(--mono); color: var(--craie-2); }
+.lecture { min-height: 22px; font-size: 14px; color: var(--craie-2); margin-top: 4px; }
+
+.levier { display: grid; grid-template-columns: minmax(80px, 30%) 1fr 11ch 6ch; gap: 12px; align-items: center; min-height: 32px; font-size: 15px; }
+.levier.tete { color: var(--craie-2); font-size: 14px; }
+.levier > :nth-child(1) { overflow-wrap: anywhere; }
+.levier > :nth-child(n+3) { text-align: right; }
+.levier:not(.tete) > :nth-child(n+3) { font: 14px var(--mono); }
+.piste { position: relative; height: 12px; background: linear-gradient(var(--nuit-3), var(--nuit-3)) 50% / 1px 100% no-repeat; }
+.piste i { position: absolute; top: 0; bottom: 0; background: var(--vert); }
+.piste i.plus { left: calc(50% + 1px); border-radius: 0 4px 4px 0; } .piste i.moins { right: calc(50% + 1px); border-radius: 4px 0 0 4px; }
+
+details { margin-top: 26px; font-size: 15px; } summary { cursor: pointer; font-weight: 600; }
+details dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin-top: 10px; }
+details dt { font: 14px/1.6 var(--mono); } details dd { color: var(--encre-2); }
+
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } .miroir { display: none; } .envers .entete { display: none; } }
+td + td { white-space: nowrap; }
+@media (max-width: 520px) { td { font-size: 14px; } td + td, th + th { padding-left: 8px; } #solution h2 ~ table .avant { display: none; } details dl { grid-template-columns: 1fr; gap: 0; } details dd { margin-bottom: 8px; } .levier { grid-template-columns: 1fr 1fr 11ch; } .levier > :nth-child(4) { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="face endroit" aria-label="Endroit : le modèle">
+    <header class="entete">
+      <h1>Envers</h1>
+      <div class="outils">
+        <button id="annuler" disabled>Annuler</button>
+        <button id="ouvrir">Ouvrir</button>
+        <button id="enregistrer">Enregistrer</button>
+        <button id="partager">Copier le lien</button>
+        <input type="file" id="fichier" accept=".envers,.txt" hidden>
+        <select id="exemples" aria-label="Charger un exemple"></select>
+      </div>
+    </header>
+    <p class="aide" id="message" role="status"></p>
+    <div class="editeur">
+      <pre id="couleur" aria-hidden="true"></pre>
+      <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Texte du modèle"></textarea>
+    </div>
+    <ul class="erreurs" id="erreurs" aria-live="polite"></ul>
+
+    <h2>Résultats</h2>
+    <p class="aide">Glissez un résultat vers la gauche ou la droite : les hypothèses s'ajustent pour le produire.</p>
+    <div id="sorties"></div>
+    <h2>Hypothèses</h2>
+    <p class="aide">Glissez pour essayer une valeur. Le cadenas interdit d'y toucher.</p>
+    <div id="entrees"></div>
+
+    <details>
+      <summary>Syntaxe</summary>
+      <dl>
+        <dt>prix = 3,5</dt><dd>une hypothèse</dd>
+        <dt>ca = prix * clients</dt><dd>un résultat ; l'ordre des lignes est libre</dd>
+        <dt>prix = 3,5 ± 0,2</dt><dd>incertitude (écart-type), aussi « ± 10 % » ; « +- » convient</dd>
+        <dt>prix = 3,5 entre 2 et 6</dt><dd>bornes à respecter</dd>
+        <dt>clients = 85 entier</dt><dd>uniquement des nombres entiers</dd>
+        <dt>loyer = 1800 fixe</dt><dd>ne jamais modifier en calculant à l'envers</dd>
+        <dt>loyer = 1800 en €</dt><dd>unité affichée, en fin de ligne</dd>
+        <dt>si(a &gt; b; x; y)</dt><dd>condition ; aussi min, max, racine, abs, exp, ln, sin, cos</dd>
+        <dt># note</dt><dd>commentaire</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section class="face envers" aria-label="Envers : la question">
+    <header class="entete"><span class="miroir" aria-hidden="true">Envers</span></header>
+    <div id="buts"></div>
+    <button class="lien" id="ajouter">Ajouter une condition</button>
+    <div id="solution" aria-live="polite"></div>
+    <div id="risque"></div>
+    <div id="leviers"></div>
+  </section>
+</main>
+<script>
+/* Envers : un langage de calcul qui s'exécute dans les deux sens.
+ * Fonctionne tel quel dans un navigateur (window.Envers) et dans Node (require). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Envers = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  class ErreurEnvers extends Error {
+    constructor(message, ligne) { super(message); this.ligne = ligne; }
+  }
+
+  // ───────────────────────── Analyse lexicale ─────────────────────────
+  // Nombres : 1800 · 1 800 · 3,5 · 3.5 · 1e-6
+  const RE_NOMBRE = /(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?(?:[eE][+-]?\d+)?/y;
+  const RE_NOM = /[\p{L}_][\p{L}\p{N}_]*/uy;
+  const RE_OP = /\+-|±|<=|>=|≤|≥|[-+*/^()=;<>%×÷−]/y;
+  const ALIAS = { '+-': '±', '×': '*', '÷': '/', '−': '-', '≤': '<=', '≥': '>=' };
+  const RESERVES = new Set(['entre', 'et', 'fixe', 'entier', 'en']);
+
+  function lexer(texte, ligne) {
+    const jetons = [];
+    let i = 0;
+    const essaie = re => { re.lastIndex = i; const m = re.exec(texte); return m && m[0]; };
+    while (i < texte.length) {
+      if (/\s/.test(texte[i])) { i++; continue; }
+      let s, type, val;
+      if ((s = essaie(RE_NOMBRE))) { type = 'nombre'; val = Number(s.replace(/[ \u00a0\u202f]/g, '').replace(',', '.')); }
+      else if ((s = essaie(RE_NOM))) { type = 'nom'; val = s; }
+      else if ((s = essaie(RE_OP))) { type = 'op'; val = ALIAS[s] || s; }
+      else throw new ErreurEnvers(`Caractère inattendu « ${texte[i]} »`, ligne);
+      jetons.push({ type, val, debut: i, fin: i + s.length });
+      i += s.length;
+    }
+    return jetons;
+  }
+
+  // ───────────────────────── Analyse syntaxique ─────────────────────────
+  const FONCTIONS = {
+    racine: 1, abs: 1, exp: 1, ln: 1, sin: 1, cos: 1, min: [1, Infinity], max: [1, Infinity], si: 3,
+  };
+
+  function analyseExpression(j, pos, ligne) {
+    const voir = v => j[pos] && j[pos].type === 'op' && j[pos].val === v;
+    const attendre = v => { if (!voir(v)) throw new ErreurEnvers(`« ${v} » attendu`, ligne); pos++; };
+    const binaire = (ops, suivant) => () => {
+      let a = suivant();
+      while (j[pos] && j[pos].type === 'op' && ops.includes(j[pos].val)) {
+        const op = j[pos++].val;
+        a = { t: 'bin', op, a, b: suivant() };
+      }
+      return a;
+    };
+    function atome() {
+      const x = j[pos];
+      if (!x) throw new ErreurEnvers('Expression incomplète', ligne);
+      if (x.type === 'nombre') { pos++; return { t: 'num', v: x.val }; }
+      if (voir('(')) { pos++; const e = comparaison(); attendre(')'); return e; }
+      if (x.type === 'nom' && !RESERVES.has(x.val)) {
+        pos++;
+        if (!voir('(')) return { t: 'ref', nom: x.val };
+        const arite = Object.hasOwn(FONCTIONS, x.val) ? FONCTIONS[x.val] : null;
+        if (!arite) throw new ErreurEnvers(`Fonction inconnue « ${x.val} »`, ligne);
+        pos++;
+        const args = [comparaison()];
+        while (voir(';')) { pos++; args.push(comparaison()); }
+        attendre(')');
+        const [mini, maxi] = Array.isArray(arite) ? arite : [arite, arite];
+        if (args.length < mini || args.length > maxi)
+          throw new ErreurEnvers(`${x.val} attend ${mini} argument(s), séparés par « ; »`, ligne);
+        return { t: 'fn', nom: x.val, args };
+      }
+      throw new ErreurEnvers(`« ${x.val} » inattendu`, ligne);
+    }
+    function postfixe() {
+      let e = atome();
+      while (voir('%')) { pos++; e = { t: 'bin', op: '/', a: e, b: { t: 'num', v: 100 } }; }
+      return e;
+    }
+    function puissance() {
+      const a = postfixe();
+      if (!voir('^')) return a;
+      pos++;
+      return { t: 'bin', op: '^', a, b: unaire() };
+    }
+    function unaire() {
+      if (voir('-')) { pos++; return { t: 'neg', a: unaire() }; }
+      if (voir('+')) { pos++; return unaire(); }
+      return puissance();
+    }
+    const produit = binaire(['*', '/'], unaire);
+    const somme = binaire(['+', '-'], produit);
+    const comparaison = binaire(['<', '>', '<=', '>='], somme);
+    return { ast: comparaison(), pos };
+  }
+
+  /** Lit un littéral signé, éventuellement en %, à la position donnée. */
+  function litteral(j, pos) {
+    const d = pos;
+    let signe = 1;
+    if (j[pos] && j[pos].type === 'op' && j[pos].val === '-') { signe = -1; pos++; }
+    if (!j[pos] || j[pos].type !== 'nombre') return null;
+    const r = { v: signe * j[pos].val, debut: j[d].debut, fin: j[pos].fin, pct: false };
+    pos++;
+    if (j[pos] && j[pos].type === 'op' && j[pos].val === '%') { r.pct = true; r.v /= 100; pos++; }
+    r.pos = pos;
+    return r;
+  }
+
+  function analyseLigne(brut, ligne) {
+    let texte = brut.replace(/#.*$/, '');
+    if (!texte.trim()) return null;
+    let unite = '';
+    const mu = /\sen\s+(\S+)\s*$/.exec(texte);
+    if (mu) { unite = mu[1]; texte = texte.slice(0, mu.index); }
+
+    const j = lexer(texte, ligne);
+    if (!j[0] || j[0].type !== 'nom' || !j[1] || j[1].val !== '=')
+      throw new ErreurEnvers('Écrivez « nom = valeur » ou « nom = formule »', ligne);
+    const nom = j[0].val;
+    if (RESERVES.has(nom) || Object.hasOwn(FONCTIONS, nom)) throw new ErreurEnvers(`« ${nom} » est un mot réservé`, ligne);
+
+    const d = { nom, ligne, unite, sigma: 0, min: -Infinity, max: Infinity, fixe: false, entier: false };
+    const finOuSuffixe = p => !j[p] || j[p].val === '±' || ['entre', 'fixe', 'entier'].includes(j[p].val);
+    const lit = litteral(j, 2);
+    let pos;
+    if (lit && finOuSuffixe(lit.pos)) {
+      d.entree = true;
+      d.valeur = lit.v;
+      d.pct = lit.pct;
+      d.plage = [lit.debut, lit.fin];
+      if (lit.pct && !unite) d.unite = '%';
+      pos = lit.pos;
+    } else {
+      const r = analyseExpression(j, 2, ligne);
+      d.entree = false;
+      d.ast = r.ast;
+      pos = r.pos;
+    }
+    let borne = false;
+    while (j[pos]) {
+      if (!d.entree) throw new ErreurEnvers(`« ${j[pos].val} » inattendu dans une formule`, ligne);
+      const mot = j[pos++].val;
+      if (mot === '±') {
+        const s = litteral(j, pos);
+        if (!s || s.v < 0) throw new ErreurEnvers('« ± » doit être suivi d\'un nombre positif', ligne);
+        // 120 ± 10 % : relatif. 20 % ± 2 % : en points.
+        d.sigma = s.pct && !d.pct ? Math.abs(d.valeur) * s.v : (d.pct && !s.pct ? s.v / 100 : s.v);
+        pos = s.pos;
+      } else if (mot === 'entre') {
+        const a = litteral(j, pos);
+        const b = a && j[a.pos] && j[a.pos].val === 'et' ? litteral(j, a.pos + 1) : null;
+        if (!b) throw new ErreurEnvers('Écrivez « entre 2 et 6 »', ligne);
+        const u = x => (d.pct && !x.pct ? x.v / 100 : x.v);
+        d.min = Math.min(u(a), u(b)); d.max = Math.max(u(a), u(b));
+        borne = true;
+        pos = b.pos;
+      } else if (mot === 'fixe') d.fixe = true;
+      else if (mot === 'entier') d.entier = true;
+      else throw new ErreurEnvers(`« ${mot} » inattendu`, ligne);
+    }
+    if (d.entree) {
+      if (borne && (d.valeur < d.min || d.valeur > d.max))
+        throw new ErreurEnvers(`La valeur de ${nom} sort de ses bornes`, ligne);
+      if (d.entier) {
+        if (d.pct) throw new ErreurEnvers('« entier » ne s\'applique pas à un pourcentage', ligne);
+        if (!Number.isInteger(d.valeur)) throw new ErreurEnvers(`${nom} est déclaré entier : sa valeur doit l'être aussi`, ligne);
+        d.min = Math.ceil(d.min); d.max = Math.floor(d.max);
+      }
+      // Sans bornes explicites, une grandeur garde son signe : pas de prix négatif.
+      if (!borne && d.valeur > 0) d.min = 0;
+      if (!borne && d.valeur < 0) d.max = 0;
+    }
+    return d;
+  }
+
+  // ───────────────────────── Évaluation ─────────────────────────
+  const OPS = {
+    '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => a / b,
+    '^': (a, b) => Math.pow(a, b),
+    '<': (a, b) => +(a < b), '>': (a, b) => +(a > b), '<=': (a, b) => +(a <= b), '>=': (a, b) => +(a >= b),
+  };
+  const FN = {
+    racine: Math.sqrt, abs: Math.abs, exp: Math.exp, ln: Math.log, sin: Math.sin, cos: Math.cos,
+  };
+  const DFN = {
+    racine: (x, y) => 0.5 / y, abs: x => Math.sign(x), exp: (x, y) => y, ln: x => 1 / x,
+    sin: x => Math.cos(x), cos: x => -Math.sin(x),
+  };
+
+  /** Compile l'arbre en fonction numérique rapide (utilisée par la simulation). */
+  function compile(n, index) {
+    switch (n.t) {
+      case 'num': { const v = n.v; return () => v; }
+      case 'ref': { const i = index.get(n.nom); return m => m[i]; }
+      case 'neg': { const a = compile(n.a, index); return m => -a(m); }
+      case 'bin': { const f = OPS[n.op], a = compile(n.a, index), b = compile(n.b, index); return m => f(a(m), b(m)); }
+      default: {
+        const args = n.args.map(x => compile(x, index));
+        if (n.nom === 'si') return m => (args[0](m) ? args[1](m) : args[2](m));
+        if (n.nom === 'min' || n.nom === 'max') { const f = Math[n.nom]; return m => f(...args.map(a => a(m))); }
+        const f = FN[n.nom]; return m => f(args[0](m));
+      }
+    }
+  }
+
+  const combine = (n, a, ka, b, kb) => {
+    if (!a && !b) return null;
+    const g = new Float64Array(n);
+    if (a) for (let i = 0; i < n; i++) if (a[i]) g[i] += ka * a[i];
+    if (b) for (let i = 0; i < n; i++) if (b[i]) g[i] += kb * b[i];
+    return g;
+  };
+
+  /** Dérivation automatique : renvoie [valeur, gradient par rapport aux entrées]. */
+  function dual(n, mem, index, N) {
+    switch (n.t) {
+      case 'num': return [n.v, null];
+      case 'ref': return mem[index.get(n.nom)];
+      case 'neg': { const [v, g] = dual(n.a, mem, index, N); return [-v, combine(N, g, -1)]; }
+      case 'bin': {
+        const [a, ga] = dual(n.a, mem, index, N), [b, gb] = dual(n.b, mem, index, N);
+        const v = OPS[n.op](a, b);
+        switch (n.op) {
+          case '+': return [v, combine(N, ga, 1, gb, 1)];
+          case '-': return [v, combine(N, ga, 1, gb, -1)];
+          case '*': return [v, combine(N, ga, b, gb, a)];
+          case '/': return [v, combine(N, ga, 1 / b, gb, -a / (b * b))];
+          case '^': return [v, combine(N, ga, b === 0 ? 0 : b * Math.pow(a, b - 1), gb, a === 0 ? 0 : v * Math.log(a))];
+          default: return [v, null];
+        }
+      }
+      default: {
+        if (n.nom === 'si') return dual(n.args[dual(n.args[0], mem, index, N)[0] ? 1 : 2], mem, index, N);
+        const args = n.args.map(x => dual(x, mem, index, N));
+        if (n.nom === 'min' || n.nom === 'max')
+          return args.reduce((p, q) => ((n.nom === 'min' ? q[0] < p[0] : q[0] > p[0]) ? q : p));
+        const x = args[0][0], y = FN[n.nom](x);
+        return [y, combine(N, args[0][1], DFN[n.nom](x, y))];
+      }
+    }
+  }
+
+  function references(n, s = new Set()) {
+    if (n.t === 'ref') s.add(n.nom);
+    for (const x of [n.a, n.b, ...(n.args || [])]) if (x) references(x, s);
+    return s;
+  }
+
+  // ───────────────────────── Modèle ─────────────────────────
+  class Modele {
+    constructor(source) {
+      this.source = source;
+      this.defs = new Map();
+      this.erreurs = [];
+      source.split('\n').forEach((l, i) => {
+        try {
+          const d = analyseLigne(l, i);
+          if (!d) return;
+          if (this.defs.has(d.nom)) throw new ErreurEnvers(`« ${d.nom} » est déjà défini`, i);
+          this.defs.set(d.nom, d);
+        } catch (e) {
+          if (!(e instanceof ErreurEnvers)) throw e;
+          this.erreurs.push(e);
+        }
+      });
+      this._ordonner();
+      this.index = new Map([...this.entrees, ...this.sorties].map((d, i) => [d.nom, i]));
+      this.programme = this.sorties.map(d => compile(d.ast, this.index));
+      this.x0 = this.entrees.map(d => d.valeur);
+      const m = this.evaluer(this.x0);
+      this.valeurs = new Map([...this.index].map(([nom, i]) => [nom, m[i]]));
+    }
+
+    /** Tri topologique : l'ordre des lignes n'a pas d'importance. */
+    _ordonner() {
+      this.entrees = [...this.defs.values()].filter(d => d.entree);
+      this.sorties = [];
+      const etat = new Map(this.entrees.map(d => [d.nom, 'ok']));
+      const visite = d => {
+        const e = etat.get(d.nom);
+        if (e === 'ok') return true;
+        if (e === 'ko') return false;
+        const echec = msg => { etat.set(d.nom, 'ko'); if (msg) this.erreurs.push(new ErreurEnvers(msg, d.ligne)); return false; };
+        if (e === 'encours') return echec(`« ${d.nom} » dépend de lui-même`);
+        etat.set(d.nom, 'encours');
+        for (const r of references(d.ast)) {
+          const cible = this.defs.get(r);
+          if (!cible) return echec(`« ${r} » n'est pas défini`);
+          if (!visite(cible)) return etat.get(d.nom) === 'ko' ? false : echec(null);
+        }
+        etat.set(d.nom, 'ok');
+        this.sorties.push(d);
+        return true;
+      };
+      for (const d of this.defs.values()) visite(d);
+    }
+
+    evaluer(x) {
+      const n = x.length, m = new Float64Array(n + this.programme.length);
+      m.set(x);
+      for (let i = 0; i < this.programme.length; i++) m[n + i] = this.programme[i](m);
+      return m;
+    }
+
+    deriver(x) {
+      const N = x.length;
+      const m = Array.from(x, (v, i) => { const g = new Float64Array(N); g[i] = 1; return [v, g]; });
+      for (const d of this.sorties) m.push(dual(d.ast, m, this.index, N));
+      return m;
+    }
+
+    /** Leviers d'une sortie : effet de +1 % sur chaque entrée, et part de l'incertitude. */
+    expliquer(nom) {
+      const g = this.deriver(this.x0)[this.index.get(nom)][1] || new Float64Array(this.x0.length);
+      const variance = this.entrees.map((d, i) => (g[i] * d.sigma) ** 2);
+      const total = variance.reduce((a, b) => a + b, 0);
+      return this.entrees
+        .map((d, i) => ({ nom: d.nom, effet: g[i] * d.valeur * 0.01, part: total ? variance[i] / total : 0 }))
+        .filter(l => l.effet !== 0 || l.part !== 0)
+        .sort((a, b) => Math.abs(b.effet) - Math.abs(a.effet));
+    }
+
+    /** Monte-Carlo à graine fixe : mêmes hypothèses, mêmes résultats. */
+    simuler(noms, tirages = 4000) {
+      const alea = generateur(20240229);
+      const res = new Map(noms.map(n => [n, new Float64Array(tirages)]));
+      const x = this.x0.slice();
+      for (let t = 0; t < tirages; t++) {
+        this.entrees.forEach((d, i) => {
+          if (!d.sigma) { x[i] = d.valeur; return; }
+          const v = d.valeur + d.sigma * normale(alea);
+          x[i] = Math.min(d.max, Math.max(d.min, d.entier ? Math.round(v) : v));
+        });
+        const m = this.evaluer(x);
+        for (const n of noms) res.get(n)[t] = m[this.index.get(n)];
+      }
+      for (const s of res.values()) s.sort();
+      return res;
+    }
+
+    /**
+     * Exécution à l'envers. Trouve le plus petit changement relatif des entrées
+     * libres tel que chaque but { nom, cible } soit atteint, dans les bornes.
+     * `trouve` : buts atteints exactement. `approche` : des hypothèses entières
+     * empêchent l'égalité, le résultat est la combinaison la plus proche trouvée.
+     */
+    inverser(buts, options = {}) {
+      const relache = { ...this._resoudre(buts, options), approche: false };
+      const fraction = v => Math.abs(v - Math.round(v));
+      const entiers = r => r.entrees.filter(e => this.defs.get(e.nom).entier);
+      if (!relache.trouve || !entiers(relache).length) return relache;
+
+      const resoudre = bornes => this._resoudre(buts, { ...options, bornes, rapide: true });
+      const figer = (r, choix) => resoudre(Object.fromEntries(entiers(r).map((e, i) => [e.nom, [choix(e, i), choix(e, i)]])));
+      const meilleur = (a, b) => {
+        if (!a) return b;
+        if (a.trouve !== b.trouve) return a.trouve ? a : b;
+        const gain = a.trouve ? a.effort - b.effort : a.err - b.err;
+        return gain > 0 ? b : a;
+      };
+
+      // 1. Arrondis voisins de la solution continue : un premier candidat, toujours entier.
+      const flous = entiers(relache).filter(e => fraction(e.apres) > 1e-6)
+        .sort((a, b) => fraction(b.apres) - fraction(a.apres)).slice(0, 5).map(e => e.nom);
+      let mieux = null;
+      for (let c = 0; c < 2 ** flous.length; c++) {
+        mieux = meilleur(mieux, figer(relache, e => {
+          const k = flous.indexOf(e.nom);
+          return k < 0 ? Math.round(e.apres) : Math.floor(e.apres) + ((c >> k) & 1);
+        }));
+      }
+      // 2. Séparation et évaluation : écarte les branches qui ne peuvent pas faire mieux.
+      const pile = [{ r: relache, bornes: {} }];
+      for (let k = 0; pile.length && k < 60; k++) {
+        const { r, bornes } = pile.pop();
+        if (mieux.trouve && r.effort >= mieux.effort - 1e-9) continue;
+        const e = entiers(r).reduce((a, b) => (fraction(b.apres) > fraction(a.apres) ? b : a));
+        if (fraction(e.apres) <= 1e-6) { mieux = meilleur(mieux, figer(r, x => Math.round(x.apres))); continue; }
+        const d = this.defs.get(e.nom), [lo, hi] = bornes[e.nom] || [d.min, d.max];
+        const f = Math.floor(e.apres);
+        [[lo, f], [f + 1, hi]].filter(([a, b]) => a <= b)
+          .map(b => { const n = { ...bornes, [e.nom]: b }; return { r: resoudre(n), bornes: n }; })
+          .filter(n => n.r.trouve)
+          .sort((a, b) => b.r.effort - a.r.effort)
+          .forEach(n => pile.push(n));
+      }
+      return { ...mieux, approche: !mieux.trouve };
+    }
+
+    /** Résolution continue ; `options.bornes` resserre les bornes de certaines entrées. */
+    _resoudre(buts, options = {}) {
+      const libres = [];
+      this.entrees.forEach((d, i) => {
+        if (options.libres ? options.libres.includes(d.nom) : !d.fixe) libres.push(i);
+      });
+      const x0 = this.x0;
+      const echelle = this.entrees.map(d =>
+        Math.abs(d.valeur) || (Number.isFinite(d.max - d.min) && d.max - d.min) || 1);
+      const ib = buts.map(b => this.index.get(b.nom));
+      const depart = this.evaluer(x0);
+      const norme = buts.map((b, k) => Math.max(Math.abs(b.cible), Math.abs(depart[ib[k]]) || 0) || 1);
+      const residus = m => buts.map((b, k) => (b.cible - m[ib[k]]) / norme[k]);
+      const taille = r => { const t = Math.hypot(...r); return Number.isFinite(t) ? t : Infinity; };
+      const enX = u => { const x = x0.slice(); libres.forEach((i, q) => { x[i] = x0[i] + u[q] * echelle[i]; }); return x; };
+      const limites = libres.map(i => (options.bornes || {})[this.entrees[i].nom] || [this.entrees[i].min, this.entrees[i].max]);
+      const bas = libres.map((i, q) => (limites[q][0] - x0[i]) / echelle[i]);
+      const haut = libres.map((i, q) => (limites[q][1] - x0[i]) / echelle[i]);
+      const borner = u => u.map((v, q) => Math.min(haut[q], Math.max(bas[q], v)));
+
+      /** Point le plus proche de `ancre` vérifiant les buts linéarisés en u, bornes comprises. */
+      const projeter = (u, ancre) => {
+        const m = this.deriver(enX(u));
+        const J = ib.map((i, k) => libres.map(l => ((m[i][1] ? m[i][1][l] : 0) * echelle[l]) / norme[k]));
+        const r = residus(m.map(z => z[0]));
+        if (J.flat().some(v => !Number.isFinite(v)) || !Number.isFinite(taille(r))) return null;
+        const actif = libres.map((_, q) => bas[q] < haut[q]);
+        const v = ancre.map((a, q) => (actif[q] ? a : bas[q]));
+        for (let tour = 0; tour <= libres.length; tour++) {
+          const second = r.map((rk, k) => rk + J[k].reduce((s, c, q) => s + c * (u[q] - v[q]), 0));
+          const A = J.map(a => J.map(b => a.reduce((s, c, q) => s + (actif[q] ? c * b[q] : 0), 0)));
+          const trace = A.reduce((s, l, k) => s + l[k], 0);
+          if (!(trace > 0)) break;
+          A.forEach((l, k) => { l[k] += trace * 1e-12; });
+          const mult = gauss(A, second);
+          const essai = v.map((w, q) => (actif[q] ? w + J.reduce((s, l, k) => s + l[q] * mult[k], 0) : w));
+          const hors = essai.map((w, q) => actif[q] && (w < bas[q] || w > haut[q]));
+          if (!hors.some(Boolean)) return essai;
+          hors.forEach((h, q) => { if (h) { actif[q] = false; v[q] = essai[q] < bas[q] ? bas[q] : haut[q]; } });
+        }
+        return borner(v);
+      };
+
+      const chercher = u => {
+        u = borner(u);
+        let err = taille(residus(this.evaluer(enX(u))));
+        const zero = libres.map(() => 0);
+        const avancer = (ancre, tolerance) => {
+          const v = projeter(u, ancre);
+          if (!v) return 0;
+          for (let pas = 1; pas > 1e-7; pas /= 2) {
+            const w = u.map((a, q) => a + pas * (v[q] - a));
+            const e = taille(residus(this.evaluer(enX(w))));
+            if (e < err || e <= tolerance) {
+              const d = Math.hypot(...w.map((a, q) => a - u[q]));
+              u = w; err = e;
+              return d;
+            }
+          }
+          return 0;
+        };
+        // 1. minimise le changement ; 2. affine jusqu'à atteindre exactement les buts.
+        for (let k = 0; k < 80 && avancer(zero, 0.02 / (k + 1)) > 1e-10; k++);
+        for (let k = 0; k < 40 && err > 1e-12 && avancer(u, 0) > 0; k++);
+        return { u, err };
+      };
+
+      const cout = s => Math.hypot(...s.u);
+      let mieux = chercher(libres.map(() => 0));
+      if (mieux.err > 1e-8 && libres.length && !options.rapide) {
+        // Départ bloqué (palier, optimum local) : autres points de départ, déterministes.
+        const alea = generateur(7);
+        const departs = [-0.9, -0.5, -0.2, 0.3, 1, 3, 9].map(f => libres.map(() => f));
+        for (let k = 0; k < 9; k++) departs.push(libres.map(() => normale(alea) * (k < 5 ? 0.6 : 3)));
+        for (const d of departs) {
+          const s = chercher(d);
+          const ok = s.err <= 1e-8, okM = mieux.err <= 1e-8;
+          if (ok && okM ? cout(s) < cout(mieux) : s.err < mieux.err) mieux = s;
+        }
+      }
+      const x = enX(mieux.u);
+      libres.forEach((i, q) => { if (limites[q][0] === limites[q][1]) x[i] = limites[q][0]; });
+      const m = this.evaluer(x);
+      return {
+        trouve: mieux.err <= 1e-8,
+        obtenu: buts.map((b, k) => ({ nom: b.nom, cible: b.cible, valeur: m[ib[k]] })),
+        entrees: libres.map(i => ({ nom: this.entrees[i].nom, avant: x0[i], apres: x[i] })),
+        effort: cout(mieux),
+        err: mieux.err,
+      };
+    }
+
+    /** Pour chaque entrée libre : la valeur qui suffirait, toutes choses égales par ailleurs. */
+    leviersSeuls(buts) {
+      return this.entrees.filter(d => !d.fixe)
+        .map(d => this.inverser(buts, { libres: [d.nom] }))
+        .filter(r => r.trouve || (r.approche && r.entrees[0].apres !== r.entrees[0].avant))
+        .sort((a, b) => a.effort - b.effort)
+        .map(r => ({ ...r.entrees[0], approche: r.approche, obtenu: r.obtenu }));
+    }
+
+    /** Réécrit une valeur dans le texte source, sans toucher au reste. */
+    ecrire(changements) {
+      const lignes = this.source.split('\n');
+      for (const [nom, v] of Object.entries(changements)) {
+        const d = this.defs.get(nom);
+        if (!d || !d.entree || !Number.isFinite(v)) continue;
+        const l = lignes[d.ligne];
+        lignes[d.ligne] = l.slice(0, d.plage[0]) + (d.entier ? String(Math.round(v)) : nombreSource(d.pct ? v * 100 : v)) + l.slice(d.plage[1]);
+      }
+      return lignes.join('\n');
+    }
+
+    /** Ajoute ou retire « fixe » sur la ligne d'une entrée. */
+    basculerFixe(nom) {
+      const d = this.defs.get(nom), lignes = this.source.split('\n');
+      const m = /^([^#]*?)(\s*#.*)?$/.exec(lignes[d.ligne]);
+      let corps = m[1];
+      if (d.fixe) corps = corps.replace(/\s+fixe(?=\s|$)/, '');
+      else {
+        const u = /\sen\s+\S+\s*$/.exec(corps);
+        const p = u ? u.index : corps.trimEnd().length;
+        corps = corps.slice(0, p) + ' fixe' + corps.slice(p);
+      }
+      lignes[d.ligne] = corps + (m[2] || '');
+      return lignes.join('\n');
+    }
+  }
+
+  // ───────────────────────── Outils numériques ─────────────────────────
+  const nombreSource = v => String(Number(v.toPrecision(7))).replace('.', ',');
+
+  function gauss(A, b) {
+    const n = b.length, M = A.map((l, i) => [...l, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let i = c + 1; i < n; i++) if (Math.abs(M[i][c]) > Math.abs(M[p][c])) p = i;
+      [M[c], M[p]] = [M[p], M[c]];
+      if (!M[c][c]) continue;
+      for (let i = c + 1; i < n; i++) {
+        const f = M[i][c] / M[c][c];
+        for (let k = c; k <= n; k++) M[i][k] -= f * M[c][k];
+      }
+    }
+    const x = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      let s = M[i][n];
+      for (let k = i + 1; k < n; k++) s -= M[i][k] * x[k];
+      x[i] = M[i][i] ? s / M[i][i] : 0;
+    }
+    return x;
+  }
+
+  function generateur(a) { // mulberry32
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const normale = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+
+  return { Modele, ErreurEnvers, FONCTIONS: Object.keys(FONCTIONS) };
+});
+</script>
+<script>
+'use strict';
+const { Modele } = window.Envers;
+const $ = id => document.getElementById(id);
+
+/** Petit constructeur DOM : le texte passe toujours par des nœuds texte, jamais par innerHTML. */
+function h(balise, attributs = {}, ...enfants) {
+  const e = document.createElement(balise);
+  for (const [k, v] of Object.entries(attributs)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...enfants.flat().filter(x => x != null));
+  return e;
+}
+
+const EXEMPLES = {
+  'Un café': {
+    source: `# Mon café : combien me reste-t-il à la fin du mois ?
+
+prix_moyen = 4,20 ± 0,30 entre 2 et 7 en €
+clients_par_jour = 85 ± 12 entre 20 et 160 entier
+jours_ouverts = 25 entre 20 et 30 entier
+matières = 28 % ± 3 % entre 20 % et 45 %
+loyer = 1900 fixe en €
+salaires = 2600 ± 150 en €
+
+recettes = prix_moyen * clients_par_jour * jours_ouverts en €
+marge = recettes * (1 - matières) en €
+bénéfice = marge - loyer - salaires en €`,
+    buts: [{ nom: 'bénéfice', cible: 3000 }],
+  },
+  'Freelance': {
+    source: `# Quel tarif pour vivre de mon activité ?
+
+tarif_jour = 350 ± 20 entre 150 et 900 en €
+jours_facturés = 120 ± 20 entre 40 et 215 entier
+frais = 4200 ± 600 en €
+cotisations = 24 % fixe
+semaines_vacances = 6 entre 2 et 12 entier
+
+chiffre_affaires = tarif_jour * jours_facturés en €
+net_mensuel = (chiffre_affaires * (1 - cotisations) - frais) / 12 en €
+occupation = jours_facturés / ((52 - semaines_vacances) * 5) en %`,
+    buts: [{ nom: 'net_mensuel', cible: 2800 }, { nom: 'occupation', cible: 0.5 }],
+  },
+  'Prêt immobilier': {
+    source: `# Quelle maison pour quelle mensualité ?
+
+prix = 260000 en €
+apport = 40000 entre 10000 et 70000 en €
+taux = 3,4 % ± 0,3 % entre 2 % et 6 %
+années = 20 entre 10 et 25 entier
+revenus = 4300 fixe en €
+
+capital = prix * 1,08 - apport en €
+i = taux / 12
+mensualité = capital * i / (1 - (1 + i)^(-12 * années)) en €
+coût_crédit = mensualité * 12 * années - capital en €
+endettement = mensualité / revenus en %`,
+    buts: [{ nom: 'endettement', cible: 0.3 }],
+  },
+  'Tir au but': {
+    source: `# Mécanique : où retombe le ballon ?
+
+vitesse = 24 ± 1 entre 5 et 35 en m/s
+angle = 30 ± 2 entre 5 et 85 en °
+g = 9,81 fixe
+radians = angle * 3,14159265 / 180
+
+portée = vitesse^2 * sin(2 * radians) / g en m
+hauteur = (vitesse * sin(radians))^2 / (2 * g) en m
+durée = 2 * vitesse * sin(radians) / g en s`,
+    buts: [{ nom: 'portée', cible: 60 }, { nom: 'hauteur', cible: 12 }],
+  },
+};
+
+// ───────────── État : le texte est la seule source de vérité ─────────────
+let modele, buts = [];
+const historique = [];
+const CLE = 'envers.v1';
+
+const joli = nom => nom.replace(/_/g, ' ');
+const def = nom => modele.defs.get(nom);
+const estPct = nom => def(nom)?.unite === '%';
+function format(v, nom, unite = true) {
+  if (!Number.isFinite(v)) return 'indéfini';
+  const u = nom ? def(nom)?.unite || '' : '';
+  if (u === '%') v *= 100;
+  const a = Math.abs(v);
+  const dec = a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 || a === 0 ? 2 : 4;
+  let s = a !== 0 && (a < 1e-4 || a >= 1e13) ? v.toExponential(2).replace('.', ',')
+    : v.toLocaleString('fr-FR', { maximumFractionDigits: dec, minimumFractionDigits: u === '€' && dec === 2 ? 2 : 0 });
+  if (s === '-0') s = '0';
+  return unite && u ? `${s} ${u}` : s;
+}
+const signe = (v, nom) => (v > 0 ? '+' : '') + format(v, nom);
+const saisie = b => String(Number((b.cible * (estPct(b.nom) ? 100 : 1)).toPrecision(8))).replace('.', ',');
+
+function memoriser() {
+  if (historique.at(-1)?.source !== modele.source) historique.push({ source: modele.source, buts: structuredClone(buts) });
+  if (historique.length > 200) historique.shift();
+  $('annuler').disabled = false;
+}
+function changerSource(texte) { $('source').value = texte; actualiser(); }
+
+let attente;
+function actualiser({ rapide = false } = {}) {
+  modele = new Modele($('source').value);
+  colorer();
+  $('erreurs').replaceChildren(...modele.erreurs.map(e => h('li', {}, `Ligne ${e.ligne + 1} : ${e.message}`)));
+  afficherValeurs();
+  clearTimeout(attente);
+  if (rapide) attente = setTimeout(afficherEnvers, 60); else afficherEnvers();
+  try { localStorage.setItem(CLE, JSON.stringify({ source: modele.source, buts })); } catch { /* stockage indisponible */ }
+}
+
+// ───────────── Éditeur ─────────────
+function colorer() {
+  const ko = new Set(modele.erreurs.map(e => e.ligne));
+  const re = /(#.*$)|((?<![\p{L}\p{N}_])\d[\d.,]*(?:\s*%)?)|(±|\+-|(?<![\p{L}\p{N}_])(?:entre|et|fixe|entier|en)(?![\p{L}\p{N}_]))/gu;
+  const morceaux = [];
+  modele.source.split('\n').forEach((l, i) => {
+    const s = h('span', { class: ko.has(i) && 'c-ko' });
+    let p = 0;
+    for (const m of l.matchAll(re)) {
+      s.append(l.slice(p, m.index), h('span', { class: m[1] ? 'c-com' : m[2] ? 'c-nb' : 'c-mot' }, m[0]));
+      p = m.index + m[0].length;
+    }
+    s.append(l.slice(p));
+    morceaux.push(s, '\n');
+  });
+  $('couleur').replaceChildren(...morceaux);
+  defiler();
+}
+function defiler() { $('couleur').scrollTop = $('source').scrollTop; $('couleur').scrollLeft = $('source').scrollLeft; }
+
+// ───────────── Valeurs que l'on tire ─────────────
+let structure = '';
+function afficherValeurs() {
+  const cle = JSON.stringify([...modele.entrees, ...modele.sorties].map(d => [d.nom, d.entree, d.fixe]));
+  if (cle !== structure) {
+    structure = cle;
+    $('entrees').replaceChildren(...modele.entrees.map(ligne));
+    $('sorties').replaceChildren(...modele.sorties.slice().sort((a, b) => b.ligne - a.ligne).map(ligne));
+  }
+  document.querySelectorAll('.tire').forEach(e => {
+    const { nom } = e.dataset;
+    e.textContent = format(modele.valeurs.get(nom), nom);
+    e.setAttribute('aria-valuenow', modele.valeurs.get(nom));
+    e.setAttribute('aria-valuetext', e.textContent);
+  });
+  document.querySelectorAll('.marge').forEach(e => {
+    const s = def(e.dataset.nom).sigma;
+    e.textContent = s ? `± ${format(s, e.dataset.nom)}` : '';
+  });
+}
+
+function ligne(d) {
+  const t = h('span', {
+    class: `tire${d.entree ? '' : ' sortie'}${d.fixe ? ' fige' : ''}`, 'data-nom': d.nom,
+    role: 'slider', tabindex: 0, 'aria-label': joli(d.nom), 'aria-disabled': d.fixe ? 'true' : null,
+  });
+  if (!d.fixe) rendreTirable(t, d.nom);
+  const verrou = d.entree && h('button', {
+    class: 'verrou', 'aria-pressed': String(d.fixe), 'aria-label': `Verrouiller ${joli(d.nom)}`,
+    title: d.fixe ? 'Déverrouiller' : 'Verrouiller',
+    onclick: () => {
+      memoriser(); changerSource(modele.basculerFixe(d.nom));
+      document.querySelector(`[data-verrou="${CSS.escape(d.nom)}"]`)?.focus();
+    },
+    'data-verrou': d.nom,
+  });
+  if (verrou) verrou.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1"/><path d="${d.fixe ? 'M6.5 9V6a3.5 3.5 0 0 1 7 0v3' : 'M6.5 9V6a3.5 3.5 0 0 1 6.8-1.2'}"/></svg>`;
+  return h('div', { class: 'ligne' },
+    h('span', { class: 'nom' }, joli(d.nom), d.entree ? h('span', { class: 'marge', 'data-nom': d.nom }) : null), t, verrou || h('span'));
+}
+
+/** Tirer une hypothèse la change ; tirer un résultat résout le modèle à l'envers, en direct. */
+function tirer(base, nom, crans) {
+  const d = base.defs.get(nom), v0 = base.valeurs.get(nom);
+  if (!d || !Number.isFinite(v0)) return;
+  const pas = Math.abs(v0) * 0.01 || (Number.isFinite(d.max - d.min) ? (d.max - d.min) / 100 : 0.01);
+  const v = d.entier ? Math.round(v0 + crans * Math.max(1, pas))
+    : Number((v0 + crans * pas).toPrecision(3 + (Math.abs(v0) >= 1000)));
+  let nouveau;
+  if (d.entree) nouveau = { [nom]: Math.min(d.max, Math.max(d.min, v)) };
+  else {
+    const r = base.inverser([{ nom, cible: v }]);
+    if (!r.trouve && !r.approche) return; // butée : aucune combinaison autorisée ne va plus loin
+    nouveau = Object.fromEntries(r.entrees.filter(e => e.apres !== e.avant).map(e => [e.nom, e.apres]));
+  }
+  $('source').value = base.ecrire(nouveau);
+  actualiser({ rapide: true });
+}
+
+function rendreTirable(e, nom) {
+  let base, x0, dernier;
+  e.addEventListener('pointerdown', ev => {
+    if (ev.button) return;
+    base = modele; x0 = ev.clientX; dernier = 0;
+    e.setPointerCapture(ev.pointerId); e.classList.add('actif');
+  });
+  e.addEventListener('pointermove', ev => {
+    if (!base) return;
+    const crans = Math.round((ev.clientX - x0) / 4);
+    if (crans === dernier) return;
+    if (modele === base) memoriser();
+    dernier = crans;
+    tirer(base, nom, crans);
+  });
+  const fin = () => { base = null; e.classList.remove('actif'); };
+  e.addEventListener('pointerup', fin);
+  e.addEventListener('pointercancel', fin);
+  e.addEventListener('keydown', ev => {
+    const c = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[ev.key];
+    if (!c) return;
+    ev.preventDefault(); memoriser(); tirer(modele, nom, c);
+  });
+}
+
+// ───────────── La question ─────────────
+let structureButs = '';
+function afficherButs() {
+  const noms = modele.sorties.map(d => d.nom);
+  const actifs = buts.filter(b => noms.includes(b.nom));
+  // Pendant une erreur de frappe, on garde les buts en mémoire plutôt que de les perdre.
+  if (!actifs.length && noms.length && !modele.erreurs.length) {
+    buts = [butParDefaut(modele.sorties.reduce((a, b) => (b.ligne > a.ligne ? b : a)).nom)];
+    return afficherButs();
+  }
+  const cle = JSON.stringify([noms.map(n => [n, def(n).unite]), actifs.map(b => b.nom)]);
+  if (cle !== structureButs) {
+    structureButs = cle;
+    $('buts').replaceChildren(...actifs.map((b, i) => h('div', { class: 'but' },
+      i ? 'et que' : 'Je veux que',
+      h('select', {
+        'aria-label': 'Résultat visé',
+        onchange: e => { Object.assign(b, butParDefaut(e.target.value)); afficherEnvers(); },
+      }, noms.filter(n => n === b.nom || !actifs.some(a => a.nom === n)).map(n => h('option', { value: n, selected: n === b.nom }, joli(n)))),
+      'atteigne',
+      h('span', {}, h('input', {
+        value: saisie(b), inputmode: 'decimal', 'aria-label': `Cible pour ${joli(b.nom)}`,
+        oninput: e => {
+          const v = Number(e.target.value.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
+          const ok = e.target.value.trim() !== '' && Number.isFinite(v);
+          e.target.setAttribute('aria-invalid', String(!ok));
+          if (!ok) return;
+          b.cible = estPct(b.nom) ? v / 100 : v;
+          clearTimeout(attente); attente = setTimeout(afficherEnvers, 120);
+        },
+      }), ' ', def(b.nom).unite),
+      i ? h('button', { class: 'retirer', onclick: () => { buts.splice(buts.indexOf(b), 1); afficherEnvers(); } }, 'retirer') : null)));
+  }
+  $('ajouter').hidden = !actifs.length || actifs.length >= noms.length;
+  return actifs;
+}
+function butParDefaut(nom) {
+  const v = modele.valeurs.get(nom);
+  return { nom, cible: Number.isFinite(v) && v ? Number((v + Math.abs(v) * 0.2).toPrecision(2)) : 1 };
+}
+
+function afficherEnvers() {
+  const actifs = afficherButs() || [];
+  const zones = [$('solution'), $('risque'), $('leviers')];
+  if (!actifs.length) {
+    zones.forEach(z => z.replaceChildren());
+    $('solution').append(h('p', { class: 'verdict' }, 'Écrivez une formule à gauche pour pouvoir la calculer à l\'envers.'));
+    return;
+  }
+  const r = modele.inverser(actifs);
+  const apres = r.trouve || r.approche ? new Modele(modele.ecrire(Object.fromEntries(r.entrees.map(e => [e.nom, e.apres])))) : null;
+  afficherSolution(actifs, r);
+  afficherRisque(actifs[0], apres);
+  afficherLeviers(actifs[0].nom);
+  try { localStorage.setItem(CLE, JSON.stringify({ source: modele.source, buts })); } catch { /* stockage indisponible */ }
+}
+
+function appliquer(changements) { memoriser(); changerSource(modele.ecrire(changements)); }
+
+function afficherSolution(actifs, r) {
+  const z = $('solution');
+  if (!r.trouve && !r.approche) {
+    z.replaceChildren(h('p', { class: 'verdict ko' },
+      'Aucune solution trouvée avec les bornes et les verrous actuels. Au plus près : ',
+      r.obtenu.map(o => `${joli(o.nom)} à ${format(o.valeur, o.nom)}`).join(', '), '. Élargissez une borne ou ouvrez un cadenas.'));
+    return;
+  }
+  const bouge = r.entrees.filter(e => Math.abs(e.apres - e.avant) > 1e-6 * Math.max(Math.abs(e.avant), 1e-9));
+  if (!bouge.length) { z.replaceChildren(h('p', { class: 'verdict' }, r.approche
+    ? 'Impossible de tomber juste avec des nombres entiers : les valeurs actuelles sont déjà les plus proches trouvées.'
+    : 'C\'est déjà le cas, rien à changer.')); return; }
+  const variation = e => (e.avant ? `${((e.apres / e.avant - 1) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' })} %` : '');
+  const seuls = modele.leviersSeuls(actifs);
+  const donne = o => o.map(b => `${joli(b.nom)} à ${format(b.valeur, b.nom)}`).join(', ');
+  z.replaceChildren(
+    h('p', { class: 'verdict' }, r.approche
+      ? `Les nombres entiers empêchent de tomber juste. Au plus près, ${donne(r.obtenu)} :`
+      : 'Le plus petit changement qui y mène :'),
+    h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, 'Hypothèse'), h('th', {}, 'Avant'), h('th', {}, 'Après'), h('th', {}, 'Écart'))),
+      h('tbody', {}, bouge.map(e => h('tr', {}, h('td', {}, joli(e.nom)), h('td', { class: 'avant' }, format(e.avant, e.nom)),
+        h('td', { class: 'apres' }, format(e.apres, e.nom)), h('td', {}, variation(e)))))),
+    h('button', { class: 'appliquer', onclick: () => appliquer(Object.fromEntries(bouge.map(e => [e.nom, e.apres]))) }, 'Appliquer au modèle'),
+    h('h2', {}, 'Ou une seule hypothèse à la fois'),
+    seuls.length
+      ? h('table', {}, h('tbody', {}, seuls.map(e => h('tr', {}, h('td', {}, joli(e.nom), e.approche ? h('small', {}, donne(e.obtenu)) : null), h('td', { class: 'avant' }, format(e.avant, e.nom)),
+        h('td', { class: 'apres' }, format(e.apres, e.nom)), h('td', {}, variation(e)),
+        h('td', {}, h('button', { 'aria-label': `Appliquer ${joli(e.nom)}`, onclick: () => appliquer({ [e.nom]: e.apres }) }, 'Appliquer'))))))
+      : h('p', { class: 'aide' }, 'Aucune hypothèse ne suffit à elle seule.'));
+}
+
+function afficherRisque(but, apres) {
+  const z = $('risque'), { nom, cible } = but;
+  const s = modele.simuler([nom]).get(nom).filter(Number.isFinite);
+  const titre = h('h2', {}, `Incertitude sur ${joli(nom)}`);
+  if (!s.length || s[0] === s.at(-1)) {
+    z.replaceChildren(titre, h('p', { class: 'aide' }, 'Ajoutez « ± » à une hypothèse pour voir la dispersion du résultat.'));
+    return;
+  }
+  const q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+  const chance = t => t.filter(v => v >= cible).length / t.length;
+  const pct = p => (p > 0 && p < 0.01 ? 'moins de 1 %' : p > 0.99 && p < 1 ? 'plus de 99 %' : `${Math.round(p * 100)} %`);
+  let phrase = `Chances d'atteindre au moins ${format(cible, nom)} : ${pct(chance(s))} aujourd'hui`;
+  if (apres) phrase += `, ${pct(chance(apres.simuler([nom]).get(nom).filter(Number.isFinite)))} après le changement proposé`;
+
+  let a = q(0.002), b = q(0.998);
+  if (cible < a && a - cible < b - a) a = cible - (b - a) * 0.02;
+  if (cible > b && cible - b < b - a) b = cible + (b - a) * 0.02;
+  const N = 44, pas = (b - a) / N, bacs = new Array(N).fill(0);
+  for (const v of s) { const i = Math.floor((v - a) / pas); if (i >= 0 && i < N) bacs[i]++; }
+  const maxi = Math.max(...bacs), SVG = 'http://www.w3.org/2000/svg';
+  const el = (t, at) => { const e = document.createElementNS(SVG, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  const svg = el('svg', { viewBox: '0 0 440 130', preserveAspectRatio: 'none', role: 'img', 'aria-label': `Répartition simulée de ${joli(nom)}` });
+  const barres = bacs.map((n, i) => { const t = (n / maxi) * 122; return el('rect', { x: i * 10 + 1, width: 8, y: 130 - t, height: t }); });
+  svg.append(...barres);
+  if (cible >= a && cible <= b) { const x = ((cible - a) / (b - a)) * 440; svg.append(el('line', { class: 'cible', x1: x, x2: x, y1: 0, y2: 130 })); }
+  const repos = `9 fois sur 10 entre ${format(q(0.05), nom)} et ${format(q(0.95), nom)}. Trait orangé : la cible.`;
+  const lecture = h('p', { class: 'lecture' }, repos);
+  const survol = i => {
+    barres.forEach((r, k) => r.classList.toggle('vu', k === i));
+    lecture.textContent = i < 0 ? repos
+      : `De ${format(a + i * pas, nom)} à ${format(a + (i + 1) * pas, nom)} : ${format((bacs[i] / s.length) * 100)} % des cas`;
+  };
+  svg.addEventListener('pointermove', e => {
+    const c = svg.getBoundingClientRect();
+    survol(Math.max(0, Math.min(N - 1, Math.floor(((e.clientX - c.left) / c.width) * N))));
+  });
+  svg.addEventListener('pointerleave', () => survol(-1));
+  z.replaceChildren(titre, h('p', {}, phrase, '.'),
+    h('div', { class: 'histo' }, svg, h('div', { class: 'axe' }, h('span', {}, format(a, nom)), h('span', {}, format(b, nom)))), lecture);
+}
+
+function afficherLeviers(nom) {
+  const l = modele.expliquer(nom).filter(x => Number.isFinite(x.effet));
+  const maxi = Math.max(...l.map(x => Math.abs(x.effet)), 1e-300);
+  $('leviers').replaceChildren(h('h2', {}, `Ce qui pèse sur ${joli(nom)}`),
+    h('p', { class: 'aide' }, 'Effet d\'une hausse de 1 % de chaque hypothèse, et sa part (approchée) dans l\'incertitude.'),
+    h('div', { class: 'levier tete' }, h('span', {}, 'Hypothèse'), h('span'), h('span', {}, 'Effet'), h('span', {}, 'Part')),
+    ...l.map(x => {
+      const barre = h('i', { class: x.effet < 0 ? 'moins' : 'plus' });
+      barre.style.width = `${(Math.abs(x.effet) / maxi) * 49}%`;
+      return h('div', { class: 'levier' }, h('span', {}, joli(x.nom)), h('div', { class: 'piste' }, barre),
+        h('span', {}, signe(x.effet, nom)), h('span', {}, x.part ? `${Math.round(x.part * 100)} %` : '0 %'));
+    }));
+}
+
+// ───────────── Démarrage ─────────────
+function charger(nom) {
+  if (modele) memoriser();
+  buts = structuredClone(EXEMPLES[nom].buts);
+  structureButs = '';
+  changerSource(EXEMPLES[nom].source);
+}
+$('exemples').append(h('option', { value: '' }, 'Exemples'), ...Object.keys(EXEMPLES).map(n => h('option', { value: n }, n)));
+$('exemples').addEventListener('change', e => { if (e.target.value) charger(e.target.value); e.target.value = ''; });
+$('source').addEventListener('input', () => actualiser({ rapide: true }));
+$('source').addEventListener('focus', () => memoriser());
+$('source').addEventListener('scroll', defiler);
+$('annuler').addEventListener('click', () => {
+  let s = historique.pop();
+  if (s?.source === modele.source) s = historique.pop();
+  $('annuler').disabled = !historique.length;
+  if (s) { buts = s.buts; structureButs = ''; changerSource(s.source); }
+});
+$('ajouter').addEventListener('click', () => {
+  const libre = modele.sorties.find(d => !buts.some(b => b.nom === d.nom));
+  // Par défaut, « ne change pas » : la condition la plus utile à ajouter.
+  if (libre) { buts.push({ nom: libre.nom, cible: Number(modele.valeurs.get(libre.nom).toPrecision(4)) || 0 }); afficherEnvers(); }
+});
+
+// ───────────── Fichiers et partage ─────────────
+/** Un fichier .envers est le texte du modèle, suivi des buts en commentaires. */
+const RE_BUT = /^# but : (\S+) = (\S+)$/;
+const versFichier = () => [modele.source.trimEnd(), '', ...buts.map(b => `# but : ${b.nom} = ${b.cible}`), ''].join('\n');
+function depuisFichier(texte) {
+  const lus = [], lignes = [];
+  for (const l of texte.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const m = RE_BUT.exec(l);
+    if (m) lus.push({ nom: m[1], cible: Number(m[2]) }); else lignes.push(l);
+  }
+  return { source: lignes.join('\n').trimEnd(), buts: lus };
+}
+const butsValides = l => (Array.isArray(l) ? l : [])
+  .filter((b, i, t) => b && typeof b.nom === 'string' && Number.isFinite(b.cible) && t.findIndex(a => a?.nom === b.nom) === i)
+  .map(b => ({ nom: b.nom, cible: b.cible }));
+function ouvrir(m) {
+  if (modele) memoriser();
+  buts = butsValides(m.buts);
+  structureButs = '';
+  changerSource(m.source);
+}
+function coder(texte) {
+  let s = '';
+  for (const o of new TextEncoder().encode(texte)) s += String.fromCharCode(o);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const decoder = c => new TextDecoder('utf-8', { fatal: true })
+  .decode(Uint8Array.from(atob(c.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)));
+const lienPartage = () => `${location.href.split('#')[0]}#m=${coder(versFichier())}`;
+function lireLien() {
+  const m = /^#m=([\w-]+)$/.exec(location.hash);
+  if (!m) return;
+  try { ouvrir(depuisFichier(decoder(m[1]))); } catch { informer('Ce lien est incomplet ou abîmé : le modèle n\'a pas pu être lu.'); }
+  history.replaceState(null, '', location.href.split('#')[0]);
+}
+let effacement;
+function informer(texte) {
+  $('message').textContent = texte;
+  clearTimeout(effacement);
+  effacement = setTimeout(() => { $('message').textContent = ''; }, 6000);
+}
+function enregistrer() {
+  const url = URL.createObjectURL(new Blob([versFichier()], { type: 'text/plain;charset=utf-8' }));
+  const titre = /^#\s*(.+)/.exec(modele.source)?.[1] || 'modele';
+  const nom = titre.split(':')[0].trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'modele';
+  h('a', { href: url, download: `${nom}.envers` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$('enregistrer').addEventListener('click', enregistrer);
+$('ouvrir').addEventListener('click', () => $('fichier').click());
+$('fichier').addEventListener('change', async e => {
+  const [f] = e.target.files;
+  e.target.value = '';
+  if (!f) return;
+  if (f.size > 1e6) { informer('Ce fichier est trop gros pour être un modèle Envers.'); return; }
+  ouvrir(depuisFichier(await f.text()));
+});
+$('partager').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(lienPartage());
+    informer(location.protocol === 'file:' ? 'Lien copié. Il ne s\'ouvre que sur cet ordinateur : pour l\'envoyer, utilisez Enregistrer.' : 'Lien copié.');
+  } catch { informer('Le navigateur a refusé la copie. Utilisez Enregistrer.'); }
+});
+addEventListener('hashchange', lireLien);
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); enregistrer(); }
+});
+
+let sauve = null;
+try { sauve = JSON.parse(localStorage.getItem(CLE)); } catch { /* premier lancement */ }
+if (typeof sauve?.source === 'string' && sauve.source.trim()) ouvrir(sauve);
+else charger('Un café');
+lireLien();
+</script>
+</body>
+</html>

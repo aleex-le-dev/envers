@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Envers</title>
+<style>
+:root {
+  --papier: #e6ebe3; --papier-2: #d8dfd4; --regle: #b4c0b0; --encre: #14261f; --encre-2: #4c6056;
+  --nuit: #10231d; --nuit-2: #1a332b; --nuit-3: #35544a; --craie: #e9efe6; --craie-2: #a3b8ad;
+  --rouge: #c8331a; --corail: #ff8a6b; --vert: #4fa386;
+  --titre: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html { color-scheme: light; }
+body { font-family: var(--titre); font-size: 16px; line-height: 1.45; color: var(--encre); background: var(--papier); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 2px solid var(--rouge); outline-offset: 2px; }
+.envers :focus-visible { outline-color: var(--corail); }
+[hidden] { display: none !important; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
+.face { padding: 28px clamp(18px, 3vw, 48px) 48px; min-width: 0; }
+.envers { background: var(--nuit); color: var(--craie); }
+
+.entete { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; min-height: 44px; }
+h1, .miroir { font-size: 34px; font-weight: 700; font-stretch: 75%; line-height: 1; }
+.miroir { transform: scaleX(-1); margin-left: auto; color: var(--craie-2); }
+.outils { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.outils select, .outils button { background: none; border: 1px solid var(--regle); border-radius: 3px; padding: 5px 10px; font-size: 14px; }
+.outils button:hover:enabled, .outils select:hover { border-color: var(--encre); }
+
+/* Éditeur : textarea transparent posé sur le texte coloré */
+.editeur { position: relative; height: clamp(230px, 42vh, 420px); background: #f3f6f0; border: 1px solid var(--regle); }
+.editeur:focus-within { border-color: var(--encre); }
+.editeur pre, .editeur textarea {
+  position: absolute; inset: 0; margin: 0; padding: 14px 16px; border: 0; background: none;
+  font: 14px/23px var(--mono); font-variant-ligatures: none; white-space: pre; tab-size: 2; overflow: auto;
+}
+.editeur pre { overflow: hidden; pointer-events: none; }
+.editeur textarea { width: 100%; height: 100%; resize: none; color: transparent; caret-color: var(--rouge); outline: 0; }
+.editeur ::selection { background: #b9d3c6; }
+.c-com { color: #5d7167; } .c-nb { color: #1c6b52; } .c-mot { color: var(--rouge); }
+.c-ko { text-decoration: underline wavy var(--rouge); text-underline-offset: 4px; }
+.erreurs { list-style: none; padding: 0; color: var(--rouge); font-size: 14px; margin-top: 8px; }
+
+h2 { font-size: 18px; font-weight: 600; margin: 30px 0 4px; }
+.aide { font-size: 14px; color: var(--encre-2); margin-bottom: 8px; max-width: 58ch; }
+.envers .aide { color: var(--craie-2); }
+
+.ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto 34px; align-items: center; gap: 12px; border-top: 1px solid var(--regle); min-height: 42px; }
+.ligne:last-child { border-bottom: 1px solid var(--regle); }
+.ligne .nom { overflow-wrap: anywhere; }
+.ligne .marge { color: var(--encre-2); font-size: 14px; margin-left: 8px; }
+.tire {
+  font: 600 17px/1 var(--mono); padding: 8px 10px; border-radius: 3px; cursor: ew-resize; touch-action: none;
+  user-select: none; text-align: right; border-bottom: 2px dotted var(--regle);
+}
+.tire:hover, .tire.actif { background: var(--papier-2); border-bottom-color: var(--encre); }
+.tire.sortie { color: var(--rouge); }
+.tire.fige { cursor: default; border-bottom-color: transparent; }
+.verrou { border: 0; background: none; width: 34px; height: 34px; border-radius: 3px; display: grid; place-items: center; color: var(--encre-2); }
+.verrou:hover { background: var(--papier-2); }
+.verrou[aria-pressed=true] { color: var(--encre); }
+.verrou svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.verrou[aria-pressed=true] rect { fill: currentColor; }
+
+/* La question */
+.but { font-size: clamp(25px, 2.7vw, 38px); font-weight: 300; line-height: 1.35; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 6px; }
+.but select, .but input { background: none; border: 0; border-bottom: 2px solid var(--corail); color: var(--corail); font-weight: 600; padding: 0 2px; border-radius: 0; max-width: 100%; }
+.but select option { background: var(--nuit); color: var(--craie); font-size: 16px; }
+.but input { width: 7.5ch; min-width: 0; }
+.but .retirer { background: none; border: 0; font-size: 15px; color: var(--craie-2); text-decoration: underline; }
+.lien { background: none; border: 0; padding: 4px 0; color: var(--craie-2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.lien:hover { color: var(--craie); }
+
+.verdict { margin: 20px 0 6px; font-size: 17px; max-width: 56ch; }
+.verdict.ko { color: var(--corail); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: right; font-weight: 400; font-size: 14px; color: var(--craie-2); padding: 6px 0; }
+td { border-top: 1px solid var(--nuit-3); padding: 8px 0; text-align: right; font-family: var(--mono); font-size: 15px; }
+th:first-child, td:first-child { text-align: left; font-family: var(--titre); font-size: 16px; overflow-wrap: anywhere; }
+th:first-child { font-size: 14px; }
+td + td, th + th { padding-left: 14px; }
+td.avant { color: var(--craie-2); } td.apres { font-weight: 700; }
+td small { display: block; font-size: 13px; color: var(--craie-2); }
+td button { background: none; border: 1px solid var(--nuit-3); border-radius: 3px; padding: 3px 9px; font: 14px var(--titre); }
+td button:hover { border-color: var(--craie); }
+.appliquer { margin-top: 16px; background: var(--corail); color: var(--nuit); border: 0; border-radius: 3px; padding: 10px 18px; font-weight: 700; }
+.appliquer:hover { background: #ffa389; }
+
+.histo { position: relative; margin-top: 10px; }
+.histo svg { display: block; width: 100%; height: 130px; overflow: visible; }
+.histo rect { fill: var(--vert); } .histo rect.vu { fill: var(--craie); }
+.histo line.cible { stroke: var(--corail); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.histo .axe { display: flex; justify-content: space-between; border-top: 1px solid var(--nuit-3); padding-top: 5px; font: 13px var(--mono); color: var(--craie-2); }
+.lecture { min-height: 22px; font-size: 14px; color: var(--craie-2); margin-top: 4px; }
+
+.levier { display: grid; grid-template-columns: minmax(80px, 30%) 1fr 11ch 6ch; gap: 12px; align-items: center; min-height: 32px; font-size: 15px; }
+.levier.tete { color: var(--craie-2); font-size: 14px; }
+.levier > :nth-child(1) { overflow-wrap: anywhere; }
+.levier > :nth-child(n+3) { text-align: right; }
+.levier:not(.tete) > :nth-child(n+3) { font: 14px var(--mono); }
+.piste { position: relative; height: 12px; background: linear-gradient(var(--nuit-3), var(--nuit-3)) 50% / 1px 100% no-repeat; }
+.piste i { position: absolute; top: 0; bottom: 0; background: var(--vert); }
+.piste i.plus { left: calc(50% + 1px); border-radius: 0 4px 4px 0; } .piste i.moins { right: calc(50% + 1px); border-radius: 4px 0 0 4px; }
+
+details { margin-top: 26px; font-size: 15px; } summary { cursor: pointer; font-weight: 600; }
+details dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin-top: 10px; }
+details dt { font: 14px/1.6 var(--mono); } details dd { color: var(--encre-2); }
+
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } .miroir { display: none; } .envers .entete { display: none; } }
+td + td { white-space: nowrap; }
+@media (max-width: 520px) { td { font-size: 14px; } td + td, th + th { padding-left: 8px; } #solution h2 ~ table .avant { display: none; } details dl { grid-template-columns: 1fr; gap: 0; } details dd { margin-bottom: 8px; } .levier { grid-template-columns: 1fr 1fr 11ch; } .levier > :nth-child(4) { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="face endroit" aria-label="Endroit : le modèle">
+    <header class="entete">
+      <h1>Envers</h1>
+      <div class="outils">
+        <button id="annuler" disabled>Annuler</button>
+        <button id="ouvrir">Ouvrir</button>
+        <button id="enregistrer">Enregistrer</button>
+        <button id="partager">Copier le lien</button>
+        <input type="file" id="fichier" accept=".envers,.txt" hidden>
+        <select id="exemples" aria-label="Charger un exemple"></select>
+      </div>
+    </header>
+    <p class="aide" id="message" role="status"></p>
+    <div class="editeur">
+      <pre id="couleur" aria-hidden="true"></pre>
+      <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Texte du modèle"></textarea>
+    </div>
+    <ul class="erreurs" id="erreurs" aria-live="polite"></ul>
+
+    <h2>Résultats</h2>
+    <p class="aide">Glissez un résultat vers la gauche ou la droite : les hypothèses s'ajustent pour le produire.</p>
+    <div id="sorties"></div>
+    <h2>Hypothèses</h2>
+    <p class="aide">Glissez pour essayer une valeur. Le cadenas interdit d'y toucher.</p>
+    <div id="entrees"></div>
+
+    <details>
+      <summary>Syntaxe</summary>
+      <dl>
+        <dt>prix = 3,5</dt><dd>une hypothèse</dd>
+        <dt>ca = prix * clients</dt><dd>un résultat ; l'ordre des lignes est libre</dd>
+        <dt>prix = 3,5 ± 0,2</dt><dd>incertitude (écart-type), aussi « ± 10 % » ; « +- » convient</dd>
+        <dt>prix = 3,5 entre 2 et 6</dt><dd>bornes à respecter</dd>
+        <dt>clients = 85 entier</dt><dd>uniquement des nombres entiers</dd>
+        <dt>loyer = 1800 fixe</dt><dd>ne jamais modifier en calculant à l'envers</dd>
+        <dt>loyer = 1800 en €</dt><dd>unité affichée, en fin de ligne</dd>
+        <dt>si(a &gt; b; x; y)</dt><dd>condition ; aussi min, max, racine, abs, exp, ln, sin, cos</dd>
+        <dt># note</dt><dd>commentaire</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section class="face envers" aria-label="Envers : la question">
+    <header class="entete"><span class="miroir" aria-hidden="true">Envers</span></header>
+    <div id="buts"></div>
+    <button class="lien" id="ajouter">Ajouter une condition</button>
+    <div id="solution" aria-live="polite"></div>
+    <div id="risque"></div>
+    <div id="leviers"></div>
+  </section>
+</main>
+<script src="envers.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
