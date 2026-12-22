@@ -5,9 +5,11 @@ Un langage de calcul qui s'exécute dans les deux sens.
 Un tableur répond à « si je fais ceci, qu'est-ce que j'obtiens ? ». Envers répond aussi à
 « j'aimerais obtenir ceci, que dois-je changer ? », pour n'importe quel modèle et sans rien écrire de plus.
 
+**Essayer en ligne : https://aleex-le-dev.github.io/envers/**
+
 ## Lancer
 
-Ouvrir `index.html` dans un navigateur. Aucune installation, aucune connexion, aucune dépendance.
+En ligne à l'adresse ci-dessus, ou en local : ouvrir `index.html` dans un navigateur. Aucune installation, aucune connexion, aucune dépendance.
 Le modèle en cours est conservé dans le navigateur.
 
 ## Exemple
@@ -59,3 +61,7 @@ m.inverser([{ nom: 'ca', cible: 500 }]).entrees;
 ```
 
 Tests : `node --test` (Node 18 ou plus récent).
+
+## Licence
+
+[MIT](LICENSE)
